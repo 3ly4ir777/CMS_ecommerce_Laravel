@@ -19,6 +19,7 @@ use Laravel\Sanctum\HasApiTokens;
 /**
  * @property int $id
  * @property string $name
+ * @property bool $is_admin
  * @property string $email
  * @property Carbon|null $email_verified_at
  * @property string $password
@@ -46,6 +47,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         'password',
         'remember_token',
         'two_factor_secret',
+        'two_factor_recovery_codes',
     ];
 
     /**
@@ -58,11 +60,12 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'is_admin' => 'boolean',
             'two_factor_confirmed_at' => 'datetime',
         ];
     }
 
-    protected function orders()
+    public function orders()
     {
         return $this->hasMany(Order::class);
     }

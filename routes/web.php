@@ -1,6 +1,5 @@
 <?php
 
-use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\ClientsController;
 use App\Http\Controllers\ProductController;
@@ -8,14 +7,14 @@ use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'welcome')->name('home');
 
-// Rutas de Autenticación
-Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
-Route::post('/login', [AuthController::class, 'login'])->name('login.store');
-Route::post('/register', [AuthController::class, 'register'])->name('register.store');
-Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+Route::get('/dashboard', fn () => redirect()->route(
+    request()->user()->can('manage-cms') ? 'cms.index' : 'home',
+))->middleware('auth')->name('dashboard');
+
+require __DIR__.'/settings.php';
 
 // Rutas de EliasCms
-Route::prefix('cms')->name('cms.')->group(function () {
+Route::prefix('cms')->name('cms.')->middleware(['auth', 'can:manage-cms'])->group(function () {
     Route::get('/', [ProductController::class, 'index'])->name('index');
 
     // Productos

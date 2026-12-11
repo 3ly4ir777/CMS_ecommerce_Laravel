@@ -17,7 +17,7 @@ return new class extends Migration
             // $table->decimal('total', 10, 2)->default(0);
             // $table->enum('status', ['pendiente', 'pagada', 'enviada', 'entregada', 'cancelada'])->default('pendiente');
             // $table->timestamps();
-            $table->id()->primary();
+            $table->id();
             $table->foreignId('user_id')->constrained()->onDelete('cascade'); // producto
             $table->decimal('total', 10, 2)->default(0); // total
             $table->string('status')->default('pendiente'); // estado

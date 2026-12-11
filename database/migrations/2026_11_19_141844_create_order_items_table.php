@@ -19,7 +19,7 @@ return new class extends Migration
             // $table->decimal('unit_price', 10, 2);
             // $table->timestamps();
 
-            $table->id()->primary();
+            $table->id();
             $table->foreignId('order_id')->constrained()->onDelete('cascade'); // orden
             $table->foreignId('product_id')->constrained(); // producto
             $table->integer('quantity'); // cantidad

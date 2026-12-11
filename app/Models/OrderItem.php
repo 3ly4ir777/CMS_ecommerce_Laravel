@@ -2,16 +2,12 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Concerns\HasUlids;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class OrderItem extends Model
 {
-    // use HasUlids;
-
-    // protected $fillable = ['customer_name', 'total', 'status'];
-
     use HasFactory;
 
     protected $fillable = [
@@ -34,8 +30,8 @@ class OrderItem extends Model
         return $this->belongsTo(Order::class);
     }
 
-    public function items()
+    public function product(): BelongsTo
     {
-        return $this->hasMany(OrderItem::class);
+        return $this->belongsTo(Product::class);
     }
 }

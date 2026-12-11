@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\OrderStatus;
 use App\Models\Order;
 use App\Models\OrderItem;
 use Illuminate\Http\Request;
@@ -32,22 +33,15 @@ class OrderItemController extends Controller
     // Eliminar un ítem de una orden pendiente, devolver stock y recalcular total
     public function destroy(Request $request, OrderItem $orderItem)
     {
-        $order = $orderItem->order;
+        return DB::transaction(function () use ($request, $orderItem) {
+            $order = Order::query()->lockForUpdate()->findOrFail($orderItem->order_id);
 
-        if ($order->user_id !== $request->user()->id) {
-            return response()->json(['message' => 'No autorizado'], 403);
-        }
+            abort_unless($order->user_id === $request->user()->id, 403, 'No autorizado');
+            abort_unless($order->status === OrderStatus::Pending, 422, 'Solo se pueden modificar órdenes pendientes');
 
-        if ($order->status !== 'pending') {
-            return response()->json(['message' => 'Solo se pueden modificar órdenes pendientes'], 422);
-        }
-
-        return DB::transaction(function () use ($order, $orderItem) {
-            // Devolver stock al producto
-            $orderItem->product()->increment('stock', $orderItem->quantity);
-
-            // Eliminar el ítem
-            $orderItem->delete();
+            $item = $order->items()->lockForUpdate()->findOrFail($orderItem->getKey());
+            $item->product()->increment('stock', $item->quantity);
+            $item->delete();
 
             // Recalcular el total de la orden
             $newTotal = $order->items()->sum(DB::raw('quantity * unit_price'));
@@ -57,6 +51,6 @@ class OrderItemController extends Controller
                 'message' => 'Artículo eliminado de la orden',
                 'order' => $order->load('items.product'),
             ], 200);
-        });
+        }, 3);
     }
 }

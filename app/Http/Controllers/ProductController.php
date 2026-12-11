@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Category;
+use App\Enums\OrderStatus;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
@@ -13,18 +14,34 @@ class ProductController extends Controller
 {
     public function index()
     {
-        return Inertia::render('cms/dashboard', [
+        return Inertia::render('dashboard', [
             'products' => Product::with('category')->latest()->get(),
             'categories' => Category::withCount('products')->get(),
-            'clients' => User::withCount('orders')->latest()->get(),
+            'clients' => User::where('is_admin', false)->withCount('orders')->latest()->get(),
             'stats' => [
                 'total_products' => Product::count(),
                 'total_stock' => Product::sum('stock'),
                 'total_orders' => Order::count(),
-                'pending_orders' => Order::where('status', 'pendiente')->count(),
-                'revenue' => Order::whereIn('status', ['pagada', 'enviada', 'entregada'])->sum('total'),
+                'pending_orders' => Order::where('status', OrderStatus::Pending->value)->count(),
+                'revenue' => Order::whereIn('status', [
+                    OrderStatus::Paid->value,
+                    OrderStatus::Shipped->value,
+                    OrderStatus::Delivered->value,
+                ])->sum('total'),
             ],
         ]);
+    }
+
+    public function catalog()
+    {
+        return response()->json(Product::with('category')->where('is_active', true)->latest()->paginate());
+    }
+
+    public function show(Product $product)
+    {
+        abort_unless($product->is_active, 404);
+
+        return response()->json($product->load('category'));
     }
 
     public function store(Request $request)
@@ -53,8 +70,14 @@ class ProductController extends Controller
             'price' => 'required|numeric|min:0',
             'stock' => 'required|integer|min:0',
             'image_url' => 'nullable|string|max:2048',
+            'imagen_url' => 'nullable|string|max:2048',
             'is_active' => 'boolean',
         ]);
+
+        if (array_key_exists('imagen_url', $validated)) {
+            $validated['image_url'] ??= $validated['imagen_url'];
+            unset($validated['imagen_url']);
+        }
 
         $product->update($validated);
 

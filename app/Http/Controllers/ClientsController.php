@@ -27,6 +27,8 @@ class ClientsController extends Controller
 
     public function update(Request $request, User $client)
     {
+        abort_if($client->is_admin, 403);
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|email|max:255|unique:users,email,' . $client->id,
@@ -39,6 +41,8 @@ class ClientsController extends Controller
 
     public function destroy(User $client)
     {
+        abort_if($client->is_admin, 403);
+
         $client->delete();
 
         return redirect()->back();

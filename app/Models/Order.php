@@ -2,16 +2,12 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Concerns\HasUlids;
-use Illuminate\Database\Eloquent\Model;
+use App\Enums\OrderStatus;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 
 class Order extends Model
 {
-    // use HasUlids;
-
-    // protected $fillable = ['customer_name', 'total', 'status'];
-
     use HasFactory;
 
     protected $fillable = [
@@ -19,14 +15,13 @@ class Order extends Model
         'total',
         'status',
         'shipping_address',
- 
     ];
 
     protected function casts(): array
     {
         return [
             'total' => 'decimal:2',
-            'status' => 'string',
+            'status' => OrderStatus::class,
         ];
     }
 

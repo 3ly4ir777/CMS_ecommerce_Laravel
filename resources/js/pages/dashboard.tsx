@@ -45,7 +45,7 @@ interface Product {
     description: string;
     price: string;
     stock: number;
-    category: string;
+    category: { name: string } | null;
 }
 
 interface Stats {
@@ -160,7 +160,7 @@ export default function Dashboard({ products, stats }: { products: Product[]; st
                         {products.map((prod) => (
                             <tr key={prod.id} className="border-b">
                                 <td className="p-3 font-medium">{prod.name}</td>
-                                <td className="p-3 text-gray-500">{prod.category || 'General'}</td>
+                                <td className="p-3 text-gray-500">{prod.category?.name || 'General'}</td>
                                 <td className="p-3 text-green-600 font-bold">${prod.price}</td>
                                 <td className="p-3">{prod.stock}</td>
                                 <td className="p-3">

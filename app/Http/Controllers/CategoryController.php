@@ -8,6 +8,16 @@ use Illuminate\Support\Str;
 
 class CategoryController extends Controller
 {
+    public function index()
+    {
+        return response()->json(Category::query()->orderBy('name')->orderBy('id')->paginate());
+    }
+
+    public function show(Category $category)
+    {
+        return response()->json($category);
+    }
+
     public function store(Request $request)
     {
         $validated = $request->validate([

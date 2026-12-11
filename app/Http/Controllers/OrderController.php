@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\OrderStatus;
 use App\Models\Order;
 use App\Models\Product;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class OrderController extends Controller
 {
@@ -36,7 +38,7 @@ class OrderController extends Controller
             $orderItemsData = [];
 
             foreach ($data['items'] as $item) {
-                $product = Product::lockForUpdate()->find($item['product_id']);
+                $product = Product::lockForUpdate()->findOrFail($item['product_id']);
 
                 if ($product->stock < $item['quantity']) {
                     abort(422, "Stock insuficiente para el producto: {$product->name}");
@@ -58,7 +60,7 @@ class OrderController extends Controller
             $order = Order::create([
                 'user_id' => $request->user()->id,
                 'total' => $total,
-                'status' => 'pending',
+                'status' => OrderStatus::Pending,
                 'shipping_address' => $data['shipping_address'],
             ]);
 
@@ -78,24 +80,33 @@ class OrderController extends Controller
         return response()->json($order->load('items.product'), 200);
     }
 
-    // Actualizar el estado de una orden (ej. paid, shipped, cancelled)
     public function update(Request $request, Order $order)
     {
         $data = $request->validate([
-            'status' => 'required|in:pending,paid,shipped,cancelled',
+            'status' => ['required', Rule::enum(OrderStatus::class)],
         ]);
 
-        return DB::transaction(function () use ($order, $data) {
-            // Si la orden se cancela y no estaba cancelada antes, devolver el stock
-            if ($data['status'] === 'cancelled' && $order->status !== 'cancelled') {
-                foreach ($order->items as $item) {
-                    $item->product()->increment('stock', $item['quantity']);
+        $next = OrderStatus::from($data['status']);
+
+        return DB::transaction(function () use ($order, $next) {
+            $lockedOrder = Order::query()->lockForUpdate()->findOrFail($order->getKey());
+            $current = $lockedOrder->status;
+
+            if ($current === $next) {
+                return response()->json($lockedOrder->load('items.product'));
+            }
+
+            abort_unless($current->canTransitionTo($next), 422, 'El cambio de estado no está permitido.');
+
+            if ($next === OrderStatus::Cancelled) {
+                foreach ($lockedOrder->items()->orderBy('product_id')->lockForUpdate()->get() as $item) {
+                    $item->product()->increment('stock', $item->quantity);
                 }
             }
 
-            $order->update(['status' => $data['status']]);
+            $lockedOrder->update(['status' => $next]);
 
-            return response()->json($order->load('items.product'), 200);
-        });
+            return response()->json($lockedOrder->load('items.product'));
+        }, 3);
     }
 }

@@ -2,63 +2,73 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Fortify\CreateNewUser;
 use App\Models\User;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Hash;
-use Inertia\Inertia;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
+use Laravel\Fortify\Fortify;
+use Laravel\Sanctum\PersonalAccessToken;
 
 class AuthController extends Controller
 {
-    public function showLogin()
+    public function login(Request $request, TwoFactorAuthenticationProvider $twoFactor): JsonResponse
     {
-        return Inertia::render('auth/login');
-    }
-
-    public function login(Request $request)
-    {
-        $credentials = $request->validate([
-            'email' => 'required|email',
-            'password' => 'required|string',
+        $data = $request->validate([
+            'email' => ['required', 'email', 'max:255'],
+            'password' => ['required', 'string'],
+            'device_name' => ['sometimes', 'required', 'string', 'max:100'],
+            'code' => ['nullable', 'string', 'digits:6'],
         ]);
 
-        if (Auth::attempt($credentials, $request->boolean('remember'))) {
-            $request->session()->regenerate();
+        $user = User::where('email', $data['email'])->first();
+        $passwordHash = $user?->password ?? Hash::make(Str::random(40));
 
-            return redirect()->intended(route('cms.index'));
+        if (! Hash::check($data['password'], $passwordHash) || $user === null) {
+            throw ValidationException::withMessages([
+                'email' => 'Las credenciales no coinciden con nuestros registros.',
+            ]);
         }
 
-        return back()->withErrors([
-            'email' => 'Las credenciales no coinciden con nuestros registros.',
-        ])->onlyInput('email');
+        if ($user->hasEnabledTwoFactorAuthentication()) {
+            $code = $data['code'] ?? null;
+
+            if ($code === null || ! $twoFactor->verify(Fortify::currentEncrypter()->decrypt($user->two_factor_secret), $code)) {
+                throw ValidationException::withMessages([
+                    'code' => 'Ingresa un código válido de tu aplicación de autenticación.',
+                ]);
+            }
+        }
+
+        $expiresAt = now()->addDays(30);
+        $token = $user->createToken($data['device_name'] ?? 'EliasCms API', ['*'], $expiresAt);
+
+        return response()->json([
+            'token_type' => 'Bearer',
+            'token' => $token->plainTextToken,
+            'expires_at' => $expiresAt->toISOString(),
+        ])->header('Cache-Control', 'no-store');
     }
 
-    public function register(Request $request)
+    public function register(Request $request, CreateNewUser $createUser): JsonResponse
     {
-        $validated = $request->validate([
-            'name' => 'required|string|max:255',
-            'email' => 'required|email|max:255|unique:users,email',
-            'password' => 'required|string|min:8|confirmed',
-        ]);
+        $user = $createUser->create($request->only('name', 'email', 'password', 'password_confirmation'));
 
-        $user = User::create([
-            'name' => $validated['name'],
-            'email' => $validated['email'],
-            'password' => Hash::make($validated['password']),
-        ]);
-
-        Auth::login($user);
-
-        return redirect()->route('cms.index');
+        return response()->json(['data' => $user->only('id', 'name', 'email')], 201);
     }
 
-    public function logout(Request $request)
+    public function logout(Request $request): Response
     {
-        Auth::logout();
+        $token = $request->user()->currentAccessToken();
 
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
+        abort_unless($token instanceof PersonalAccessToken, 401);
 
-        return redirect('/');
+        $token->delete();
+
+        return response()->noContent();
     }
 }
