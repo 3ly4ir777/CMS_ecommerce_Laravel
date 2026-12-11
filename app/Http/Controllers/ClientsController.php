@@ -3,12 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 
 class ClientsController extends Controller
 {
-    public function store(Request $request)
+    public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
             'name' => 'required|string|max:255',
@@ -25,13 +26,13 @@ class ClientsController extends Controller
         return redirect()->back();
     }
 
-    public function update(Request $request, User $client)
+    public function update(Request $request, User $client): RedirectResponse
     {
         abort_if($client->is_admin, 403);
 
         $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'email' => 'required|email|max:255|unique:users,email,' . $client->id,
+            'email' => 'required|email|max:255|unique:users,email,'.$client->id,
         ]);
 
         $client->update($validated);
@@ -39,7 +40,7 @@ class ClientsController extends Controller
         return redirect()->back();
     }
 
-    public function destroy(User $client)
+    public function destroy(User $client): RedirectResponse
     {
         abort_if($client->is_admin, 403);
 

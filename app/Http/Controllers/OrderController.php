@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\OrderStatus;
 use App\Models\Order;
 use App\Models\Product;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -12,7 +13,7 @@ use Illuminate\Validation\Rule;
 class OrderController extends Controller
 {
     // Listar todas las órdenes del usuario autenticado
-    public function index(Request $request)
+    public function index(Request $request): JsonResponse
     {
         $orders = $request->user()
             ->orders()
@@ -24,12 +25,12 @@ class OrderController extends Controller
     }
 
     // Crear una nueva orden de compra y descontar stock
-    public function store(Request $request)
+    public function store(Request $request): JsonResponse
     {
         $data = $request->validate([
             'shipping_address' => 'required|string|max:500',
             'items' => 'required|array|min:1',
-            'items.*.product_id' => 'required|exists:products,id',
+            'items.*.product_id' => 'required|integer|exists:products,id',
             'items.*.quantity' => 'required|integer|min:1',
         ]);
 
@@ -38,7 +39,7 @@ class OrderController extends Controller
             $orderItemsData = [];
 
             foreach ($data['items'] as $item) {
-                $product = Product::lockForUpdate()->findOrFail($item['product_id']);
+                $product = Product::whereKey($item['product_id'])->lockForUpdate()->firstOrFail();
 
                 if ($product->stock < $item['quantity']) {
                     abort(422, "Stock insuficiente para el producto: {$product->name}");
@@ -71,7 +72,7 @@ class OrderController extends Controller
     }
 
     // Ver el detalle de una orden específica
-    public function show(Request $request, Order $order)
+    public function show(Request $request, Order $order): JsonResponse
     {
         if ($order->user_id !== $request->user()->id) {
             return response()->json(['message' => 'No autorizado para ver esta orden'], 403);
@@ -80,7 +81,7 @@ class OrderController extends Controller
         return response()->json($order->load('items.product'), 200);
     }
 
-    public function update(Request $request, Order $order)
+    public function update(Request $request, Order $order): JsonResponse
     {
         $data = $request->validate([
             'status' => ['required', Rule::enum(OrderStatus::class)],
@@ -89,7 +90,7 @@ class OrderController extends Controller
         $next = OrderStatus::from($data['status']);
 
         return DB::transaction(function () use ($order, $next) {
-            $lockedOrder = Order::query()->lockForUpdate()->findOrFail($order->getKey());
+            $lockedOrder = Order::whereKey($order->getKey())->lockForUpdate()->firstOrFail();
             $current = $lockedOrder->status;
 
             if ($current === $next) {

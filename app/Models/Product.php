@@ -4,7 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Product extends Model
 {
@@ -19,8 +19,6 @@ class Product extends Model
     //         'price' => 'decimal:2',
     //     ];
     // }
-
-    use HasFactory;
 
     protected $fillable = [
         'category_id',
@@ -40,10 +38,9 @@ class Product extends Model
         ];
     }
 
-    public function category()
+    /** @return BelongsTo<Category, $this> */
+    public function category(): BelongsTo
     {
         return $this->belongsTo(Category::class);
     }
-
-    
 }

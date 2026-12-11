@@ -5,13 +5,14 @@ namespace App\Http\Controllers;
 use App\Enums\OrderStatus;
 use App\Models\Order;
 use App\Models\OrderItem;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class OrderItemController extends Controller
 {
     // Listar los ítems de una orden específica
-    public function index(Request $request, Order $order)
+    public function index(Request $request, Order $order): JsonResponse
     {
         if ($order->user_id !== $request->user()->id) {
             return response()->json(['message' => 'No autorizado'], 403);
@@ -21,9 +22,9 @@ class OrderItemController extends Controller
     }
 
     // Ver el detalle de un ítem específico
-    public function show(Request $request, OrderItem $orderItem)
+    public function show(Request $request, OrderItem $orderItem): JsonResponse
     {
-        if ($orderItem->order->user_id !== $request->user()->id) {
+        if ($orderItem->order?->user_id !== $request->user()->id) {
             return response()->json(['message' => 'No autorizado'], 403);
         }
 
@@ -31,7 +32,7 @@ class OrderItemController extends Controller
     }
 
     // Eliminar un ítem de una orden pendiente, devolver stock y recalcular total
-    public function destroy(Request $request, OrderItem $orderItem)
+    public function destroy(Request $request, OrderItem $orderItem): JsonResponse
     {
         return DB::transaction(function () use ($request, $orderItem) {
             $order = Order::query()->lockForUpdate()->findOrFail($orderItem->order_id);
@@ -39,7 +40,7 @@ class OrderItemController extends Controller
             abort_unless($order->user_id === $request->user()->id, 403, 'No autorizado');
             abort_unless($order->status === OrderStatus::Pending, 422, 'Solo se pueden modificar órdenes pendientes');
 
-            $item = $order->items()->lockForUpdate()->findOrFail($orderItem->getKey());
+            $item = $order->items()->whereKey($orderItem->getKey())->lockForUpdate()->firstOrFail();
             $item->product()->increment('stock', $item->quantity);
             $item->delete();
 

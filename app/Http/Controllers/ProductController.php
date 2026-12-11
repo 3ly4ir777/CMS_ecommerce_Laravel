@@ -2,17 +2,20 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Category;
 use App\Enums\OrderStatus;
+use App\Models\Category;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
+use Inertia\Response as InertiaResponse;
 
 class ProductController extends Controller
 {
-    public function index()
+    public function index(): InertiaResponse
     {
         return Inertia::render('dashboard', [
             'products' => Product::with('category')->latest()->get(),
@@ -32,19 +35,19 @@ class ProductController extends Controller
         ]);
     }
 
-    public function catalog()
+    public function catalog(): JsonResponse
     {
         return response()->json(Product::with('category')->where('is_active', true)->latest()->paginate());
     }
 
-    public function show(Product $product)
+    public function show(Product $product): JsonResponse
     {
         abort_unless($product->is_active, 404);
 
         return response()->json($product->load('category'));
     }
 
-    public function store(Request $request)
+    public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
             'category_id' => 'nullable|exists:categories,id',
@@ -61,7 +64,7 @@ class ProductController extends Controller
         return redirect()->back();
     }
 
-    public function update(Request $request, Product $product)
+    public function update(Request $request, Product $product): RedirectResponse
     {
         $validated = $request->validate([
             'category_id' => 'nullable|exists:categories,id',
@@ -84,7 +87,7 @@ class ProductController extends Controller
         return redirect()->back();
     }
 
-    public function destroy(Product $product)
+    public function destroy(Product $product): RedirectResponse
     {
         $product->delete();
 

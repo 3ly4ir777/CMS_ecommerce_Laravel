@@ -26,7 +26,7 @@ class AuthController extends Controller
         ]);
 
         $user = User::where('email', $data['email'])->first();
-        $passwordHash = $user?->password ?? Hash::make(Str::random(40));
+        $passwordHash = $user->password ?? Hash::make(Str::random(40));
 
         if (! Hash::check($data['password'], $passwordHash) || $user === null) {
             throw ValidationException::withMessages([
