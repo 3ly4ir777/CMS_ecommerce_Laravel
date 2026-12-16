@@ -1,11 +1,99 @@
 ---
-import Welcome from '../components/Welcome.astro';
-import Layout from '../layouts/Layout.astro';
+import { store } from '../store.config';
+import '../styles/store.css';
 
-// Welcome to Astro! Wondering what to do next? Check out the Astro documentation at https://docs.astro.build
-// Don't want to use any of this? Delete everything in this file, the `assets`, `components`, and `layouts` directories, and start fresh.
+const theme = Object.fromEntries(
+    Object.entries(store.colors).map(([key, value]) => ['--' + key, value]),
+);
 ---
 
-<Layout>
-	<Welcome />
-</Layout>
+<!doctype html>
+<html lang={store.locale}>
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="description" content={store.description} />
+        <title>{store.name} | Tienda en línea</title>
+    </head>
+    <body style={{ ...theme, '--body': store.typography.body, '--heading': store.typography.headings, '--image-fit': store.products.imageFit }}>
+        <header class="site-header"><nav class="wrap navigation" aria-label="Principal">
+            <a class="brand" href={import.meta.env.BASE_URL}><span aria-hidden="true">{store.name.slice(0, 1)}</span>{store.name}</a>
+            <div class="nav-actions">
+                <a href="#catalogo">Catálogo</a>
+                <button type="button" class="quiet" id="account-open">Mi cuenta</button>
+                <button type="button" id="cart-open">Carrito <span class="count" id="cart-count">0</span></button>
+            </div>
+        </nav></header>
+
+        <main class="wrap">
+            <section class="hero">
+                <div class="hero-copy"><h1>{store.headline}</h1><p>{store.description}</p>
+                    <a class="button accent" href="#catalogo">Ver catálogo</a>
+                </div>
+                <div class="hero-art" aria-hidden="true"><div class="orbit"></div><span>✦</span><strong>{store.name.slice(0, 1)}</strong></div>
+            </section>
+
+            <section id="catalogo" aria-labelledby="catalog-title">
+                <div class="catalog-head"><h2 id="catalog-title">Catálogo</h2><p id="result-count"></p></div>
+                <div class="filters">
+                    <label>Buscar productos<input id="search" type="search" placeholder="Nombre del producto" /></label>
+                    <label>Categoría<select id="category"><option value="">Todas las categorías</option></select></label>
+                </div>
+                <p id="catalog-status" aria-live="polite">Cargando catálogo…</p>
+                <button type="button" class="quiet" id="catalog-retry" hidden>Volver a cargar</button>
+                <div id="products" class:list={['products', store.products.layout]}></div>
+            </section>
+        </main>
+
+        <footer class="wrap footer"><span>{store.name}</span><a href="#catalogo">Volver al catálogo</a></footer>
+        <p class="toast" id="notice" role="status" hidden></p>
+
+        <dialog id="detail" aria-labelledby="detail-title">
+            <header class="dialog-head"><h2 id="detail-title">Producto</h2><button type="button" class="quiet" data-close>Cerrar</button></header>
+            <p id="detail-status" role="status"></p><div id="detail-body"></div>
+        </dialog>
+
+        <dialog id="cart" aria-labelledby="cart-title">
+            <header class="dialog-head"><h2 id="cart-title">Tu carrito</h2><button type="button" class="quiet" data-close>Cerrar</button></header>
+            <div id="cart-items"></div><p class="cart-total" id="cart-total"></p>
+            <form id="checkout" class="form" hidden>
+                <label>Dirección de envío<textarea name="shipping_address" required maxlength="500" autocomplete="street-address"></textarea></label>
+                <button type="submit">Confirmar pedido</button>
+            </form>
+            <button type="button" id="checkout-login" hidden>Inicia sesión para continuar</button>
+            <p id="checkout-status" role="status"></p>
+        </dialog>
+
+        <dialog id="account" aria-labelledby="account-title">
+            <header class="dialog-head"><h2 id="account-title">Mi cuenta</h2><button type="button" class="quiet" data-close>Cerrar</button></header>
+            <div id="auth-forms">
+                <div class="auth-switch"><button type="button" class="quiet" id="show-login" aria-pressed="true">Iniciar sesión</button><button type="button" class="quiet" id="show-register" aria-pressed="false">Crear cuenta</button></div>
+                <form id="login" class="form">
+                    <label>Correo electrónico<input name="email" type="email" autocomplete="email" required /></label>
+                    <label>Contraseña<input name="password" type="password" autocomplete="current-password" required /></label>
+                    <label>Código de doble factor, si está activado<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" /></label>
+                    <button type="submit">Entrar</button>
+                </form>
+                <form id="register" class="form" hidden>
+                    <label>Nombre<input name="name" autocomplete="name" maxlength="255" required /></label>
+                    <label>Correo electrónico<input name="email" type="email" autocomplete="email" required /></label>
+                    <label>Contraseña<input name="password" type="password" autocomplete="new-password" minlength="8" required /></label>
+                    <label>Confirmar contraseña<input name="password_confirmation" type="password" autocomplete="new-password" minlength="8" required /></label>
+                    <button type="submit">Crear cuenta</button>
+                </form>
+            </div>
+            <div id="profile" hidden><p id="profile-name"></p><div class="auth-switch"><button type="button" class="quiet" id="orders-refresh">Actualizar pedidos</button><button type="button" class="quiet" id="logout">Cerrar sesión</button></div><h3>Mis pedidos</h3><div id="orders"></div></div>
+            <p id="account-status" role="status"></p>
+        </dialog>
+
+        <template id="product-card">
+            <article class="product">
+                <button type="button" class="product-media" data-detail><img alt="" loading="lazy" hidden /><span class="image-placeholder" aria-hidden="true">◇</span></button>
+                <div class="product-copy"><p class="product-category"></p><h3><button type="button" class="text-button" data-detail></button></h3>
+                    <p class="product-description"></p><div class="product-bottom"><strong class="price"></strong><button type="button" data-add>Agregar</button></div>
+                </div>
+            </article>
+        </template>
+        <script src="../scripts/storefront.ts"></script>
+    </body>
+</html>

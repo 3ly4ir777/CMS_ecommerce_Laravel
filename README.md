@@ -15,6 +15,13 @@ EliasCms es una base de e-commerce hecha con Laravel. Cuando llegue un cliente q
 
 ---
 
+## 🗂️ Estructura
+
+| Carpeta | Qué contiene |
+| --- | --- |
+| `backend/` | Laravel, panel administrativo, API, migraciones y pruebas. |
+| `frontend/` | Tienda en Astro con catálogo, carrito, cuenta y pedidos. |
+
 ## 🧰 ¿Qué trae la base?
 
 - 🔐 **Panel protegido.** Solo las cuentas administradoras pueden acceder a `/cms` y gestionar el catálogo y las cuentas de clientes.
@@ -29,11 +36,55 @@ EliasCms es una base de e-commerce hecha con Laravel. Cuando llegue un cliente q
 - [x] Completar la autenticación con Sanctum y las consultas JSON de productos y categorías.
 - [x] Completar y probar el flujo de pedidos y sus cambios de inventario.
 
+## 🐣 Levantar la tienda
+
+1. En `backend/`, con las dependencias y el entorno local configurados, corre `php artisan migrate` y `php artisan serve --host=127.0.0.1`.
+2. En `frontend/`, corre `pnpm install`. Copia `.env.example` a `.env` si necesitas cambiar `PUBLIC_API_URL`.
+3. En `frontend/`, corre `pnpm dev --background`. Usa la URL indicada por Astro. Para compilar el sitio estático, corre `pnpm build`.
+
+`PUBLIC_API_URL` debe apuntar a la URL de Laravel con el sufijo `/api`. Por omisión usa `http://127.0.0.1:8000/api`. Para desplegar, define esa variable antes de compilar el frontend. El navegador consulta la API directamente, así que Laravel debe permitir el origen de la tienda si frontend y backend usan dominios distintos.
+
+### 🎨 Personalizar una tienda
+
+Edita [`frontend/src/store.config.ts`](frontend/src/store.config.ts) para cambiar el nombre, textos, moneda, colores y fuentes. En `products.layout` usa `grid` o `list`. También puedes cambiar el recorte de las fotos y mostrar u ocultar la descripción de las fichas. Los estilos viven en [`frontend/src/styles/store.css`](frontend/src/styles/store.css).
+
+El carrito se conserva en el navegador y el cierre de compra registra un pedido pendiente en Laravel. El flujo actual no cobra en línea. Configura la moneda para que coincida con los precios del catálogo de esa instancia.
+
+## 🔌 Rutas de la API
+
+Las peticiones usan `Accept: application/json` y, si llevan cuerpo JSON, `Content-Type: application/json`. Las rutas protegidas usan `Authorization: Bearer <token>`. Los listados de catálogo usan `?page=N` y devuelven los registros en `data`.
+
+| Método | Ruta | Acceso | Qué hace |
+| --- | --- | --- | --- |
+| POST | `/api/register` | Público | Crea una cuenta con `name`, `email`, `password` y `password_confirmation`. |
+| POST | `/api/login` | Público | Recibe `email` y `password`, y `code` si hay doble factor. Devuelve un token Bearer. `device_name` es opcional. |
+| GET | `/api/user` | Cuenta | Devuelve el perfil autenticado. |
+| POST | `/api/logout` | Cuenta | Revoca el token actual y devuelve `204`. |
+| GET | `/api/categories` | Público | Lista categorías con paginación. |
+| GET | `/api/categories/{category}` | Público | Consulta una categoría por ID. |
+| POST | `/api/categories` | Admin | Crea una categoría con `name`. |
+| PUT | `/api/categories/{category}` | Admin | Actualiza el nombre de la categoría. |
+| DELETE | `/api/categories/{category}` | Admin | Elimina la categoría. |
+| GET | `/api/products` | Público | Lista productos activos con paginación e incluye su categoría. |
+| GET | `/api/products/{product}` | Público | Consulta un producto activo por ID. |
+| POST | `/api/products` | Admin | Crea un producto con `name`, `price` y `stock`. |
+| PUT | `/api/products/{product}` | Admin | Actualiza producto, precio, stock y otros campos de la ficha. |
+| DELETE | `/api/products/{product}` | Admin | Elimina el producto. |
+| GET | `/api/orders` | Cuenta | Lista los pedidos propios con sus ítems y productos. |
+| POST | `/api/orders` | Cuenta | Crea un pedido con `shipping_address` e `items` con `product_id` y `quantity`. |
+| GET | `/api/orders/{order}` | Dueño | Devuelve el pedido y sus ítems. |
+| PUT | `/api/orders/{order}` | Admin | Cambia el `status` según las transiciones permitidas. |
+| GET | `/api/orders/{order}/items` | Dueño | Lista los ítems del pedido. |
+| GET | `/api/order-items/{orderItem}` | Dueño | Consulta un ítem y su producto. |
+| DELETE | `/api/order-items/{orderItem}` | Dueño | Quita un ítem de un pedido pendiente y devuelve su stock. |
+
+Las escrituras administrativas de catálogo todavía devuelven redirecciones. La gestión de clientes está en el panel web de Laravel bajo `/cms`.
+
 ---
 
 ## 🗄️ Migraciones
 
-Desde la raíz del proyecto, con las dependencias de PHP instaladas y la conexión de desarrollo configurada en `.env`:
+Desde `backend/`, con las dependencias de PHP instaladas y la conexión de desarrollo configurada en `.env`:
 
 ```bash
 php artisan migrate
@@ -48,7 +99,7 @@ php artisan cms:promote-admin tu-correo@ejemplo.com
 
 ## 🧪 Pruebas
 
-La suite usa SQLite en memoria según `phpunit.xml`. Habilita la extensión `pdo_sqlite` de PHP y ejecuta:
+La suite usa SQLite en memoria según `phpunit.xml`. Habilita la extensión `pdo_sqlite` de PHP y ejecuta desde `backend/`:
 
 ```bash
 APP_ENV=testing DB_CONNECTION=sqlite DB_DATABASE=:memory: DB_URL='' php artisan test
