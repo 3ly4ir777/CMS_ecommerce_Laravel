@@ -1,208 +1,350 @@
-// import { Head } from '@inertiajs/react';
-// import { PlaceholderPattern } from '@/components/ui/placeholder-pattern';
-// import { dashboard } from '@/routes';
+import { Head, router, useForm } from '@inertiajs/react';
+import type { FormEvent } from 'react';
+import { useState } from 'react';
 
-// export default function Dashboard() {
-//     return (
-//         <>
-//             <Head title="Dashboard" />
-//             <div className="flex h-full flex-1 flex-col gap-4 overflow-x-auto rounded-xl p-4">
-//                 <div className="grid auto-rows-min gap-4 md:grid-cols-3">
-//                     <div className="relative aspect-video overflow-hidden rounded-xl border border-sidebar-border/70 dark:border-sidebar-border">
-//                         <PlaceholderPattern className="absolute inset-0 size-full stroke-neutral-900/20 dark:stroke-neutral-100/20" />
-//                     </div>
-//                     <div className="relative aspect-video overflow-hidden rounded-xl border border-sidebar-border/70 dark:border-sidebar-border">
-//                         <PlaceholderPattern className="absolute inset-0 size-full stroke-neutral-900/20 dark:stroke-neutral-100/20" />
-//                     </div>
-//                     <div className="relative aspect-video overflow-hidden rounded-xl border border-sidebar-border/70 dark:border-sidebar-border">
-//                         <PlaceholderPattern className="absolute inset-0 size-full stroke-neutral-900/20 dark:stroke-neutral-100/20" />
-//                     </div>
-//                 </div>
-//                 <div className="relative min-h-[100vh] flex-1 overflow-hidden rounded-xl border border-sidebar-border/70 md:min-h-min dark:border-sidebar-border">
-//                     <PlaceholderPattern className="absolute inset-0 size-full stroke-neutral-900/20 dark:stroke-neutral-100/20" />
-//                 </div>
-//             </div>
-//         </>
-//     );
-// }
-
-// Dashboard.layout = {
-//     breadcrumbs: [
-//         {
-//             title: 'Dashboard',
-//             href: dashboard(),
-//         },
-//     ],
-// };
-
-import { Head, useForm } from '@inertiajs/react';
-import { FormEvent } from 'react';
-
-interface Product {
-    id: string;
+type Category = { id: number; name: string };
+type Product = {
+    id: number;
     name: string;
-    description: string;
+    description: string | null;
     price: string;
     stock: number;
-    category: { name: string } | null;
-}
-
-interface Stats {
+    category: Category | null;
+    image_url: string | null;
+    is_active: boolean;
+};
+type Stats = {
     total_products: number;
     total_stock: number;
     total_orders: number;
     pending_orders: number;
-    revenue: number;
-}
+    revenue: string | number;
+};
+
+const emptyProduct = {
+    name: '',
+    description: '',
+    category_id: '',
+    price: '',
+    stock: '0',
+    image_url: '',
+    is_active: true,
+};
+
+const fieldClass =
+    'w-full rounded-md border bg-background px-3 py-2 text-foreground';
+const actionClass =
+    'rounded-md border px-3 py-2 text-sm font-medium hover:bg-muted disabled:opacity-50';
 
 export default function Dashboard({
     products,
+    categories,
     stats,
 }: {
     products: Product[];
+    categories: Category[];
     stats: Stats;
 }) {
-    const {
-        data,
-        setData,
-        post,
-        delete: destroy,
-        reset,
-        processing,
-    } = useForm({
-        name: '',
-        description: '',
-        price: '',
-        stock: 0,
-        category: '',
-    });
+    const [editing, setEditing] = useState<number | null>(null);
+    const [feedback, setFeedback] = useState('');
+    const { data, setData, post, put, processing, errors, clearErrors } =
+        useForm(emptyProduct);
+    const metrics = [
+        ['Productos', stats.total_products],
+        ['Unidades en stock', stats.total_stock],
+        ['Pedidos', stats.total_orders],
+        ['Pendientes', stats.pending_orders],
+        ['Ingresos', `$${stats.revenue}`],
+    ];
 
-    const handleSubmit = (e: FormEvent) => {
-        e.preventDefault();
-        post('/cms/productos', {
-            onSuccess: () => reset(),
+    function beginEdit(product: Product) {
+        clearErrors();
+        setFeedback('');
+        setEditing(product.id);
+        setData({
+            name: product.name,
+            description: product.description ?? '',
+            category_id: product.category ? String(product.category.id) : '',
+            price: product.price,
+            stock: String(product.stock),
+            image_url: product.image_url ?? '',
+            is_active: product.is_active,
         });
-    };
+        document.getElementById('product-name')?.focus();
+    }
+
+    function resetEditor() {
+        setEditing(null);
+        setData(emptyProduct);
+        clearErrors();
+    }
+
+    function saveProduct(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        setFeedback('');
+        const options = {
+            preserveScroll: true,
+            onSuccess: () => {
+                setFeedback(
+                    editing === null
+                        ? 'Producto guardado.'
+                        : 'Cambios guardados.',
+                );
+                resetEditor();
+            },
+        };
+        if (editing === null) {
+            post('/cms/productos', options);
+        } else {
+            put(`/cms/productos/${editing}`, options);
+        }
+    }
+
+    function removeProduct(product: Product) {
+        if (!window.confirm(`¿Eliminar «${product.name}» del catálogo?`))
+            return;
+        router.delete(`/cms/productos/${product.id}`, {
+            preserveScroll: true,
+            onSuccess: () => {
+                if (editing === product.id) resetEditor();
+                setFeedback('Producto eliminado.');
+            },
+            onError: (messages) =>
+                setFeedback(
+                    messages.product ?? 'No se pudo eliminar el producto.',
+                ),
+        });
+    }
 
     return (
-        <div className="mx-auto max-w-6xl space-y-8 p-6">
+        <main className="mx-auto max-w-6xl space-y-8 p-6 text-foreground">
             <Head title="EliasCms - Panel" />
-            <h1 className="text-3xl font-bold">
-                EliasCms 🐧 — Panel de Tienda
-            </h1>
+            <h1 className="text-3xl font-bold">EliasCms · Panel de tienda</h1>
 
-            {/* Métricas de tu Dashboard original */}
-            <div className="grid grid-cols-2 gap-4 md:grid-cols-5">
-                <div className="rounded-lg border bg-white p-4 shadow-sm">
-                    <p className="text-sm text-gray-500">Productos</p>
-                    <p className="text-2xl font-bold">{stats.total_products}</p>
-                </div>
-                <div className="rounded-lg border bg-white p-4 shadow-sm">
-                    <p className="text-sm text-gray-500">Stock Total</p>
-                    <p className="text-2xl font-bold">{stats.total_stock}</p>
-                </div>
-                <div className="rounded-lg border bg-white p-4 shadow-sm">
-                    <p className="text-sm text-gray-500">Órdenes</p>
-                    <p className="text-2xl font-bold">{stats.total_orders}</p>
-                </div>
-                <div className="rounded-lg border bg-white p-4 shadow-sm">
-                    <p className="text-sm text-gray-500">Pendientes</p>
-                    <p className="text-2xl font-bold text-amber-600">
-                        {stats.pending_orders}
-                    </p>
-                </div>
-                <div className="rounded-lg border bg-white p-4 shadow-sm">
-                    <p className="text-sm text-gray-500">Ingresos</p>
-                    <p className="text-2xl font-bold text-green-600">
-                        ${stats.revenue}
-                    </p>
-                </div>
-            </div>
+            <dl className="grid grid-cols-2 gap-3 md:grid-cols-5">
+                {metrics.map(([label, value]) => (
+                    <div key={label} className="rounded-lg border bg-card p-4">
+                        <dt className="text-sm text-muted-foreground">
+                            {label}
+                        </dt>
+                        <dd className="mt-1 text-2xl font-semibold">{value}</dd>
+                    </div>
+                ))}
+            </dl>
 
-            {/* Formulario rápido para crear producto */}
-            <form
-                onSubmit={handleSubmit}
-                className="grid grid-cols-1 gap-3 rounded-lg border bg-gray-50 p-4 md:grid-cols-5"
-            >
-                <input
-                    type="text"
-                    placeholder="Nombre del producto"
-                    value={data.name}
-                    onChange={(e) => setData('name', e.target.value)}
-                    className="rounded border p-2"
-                    required
-                />
-                <input
-                    type="text"
-                    placeholder="Categoría"
-                    value={data.category}
-                    onChange={(e) => setData('category', e.target.value)}
-                    className="rounded border p-2"
-                />
-                <input
-                    type="number"
-                    step="0.01"
-                    placeholder="Precio"
-                    value={data.price}
-                    onChange={(e) => setData('price', e.target.value)}
-                    className="rounded border p-2"
-                    required
-                />
-                <input
-                    type="number"
-                    placeholder="Stock"
-                    value={data.stock}
-                    onChange={(e) => setData('stock', Number(e.target.value))}
-                    className="rounded border p-2"
-                    required
-                />
-                <button
-                    type="submit"
-                    disabled={processing}
-                    className="rounded bg-blue-600 px-4 py-2 font-semibold text-white hover:bg-blue-700"
+            <section className="space-y-4 rounded-lg border bg-card p-5">
+                <h2 className="text-xl font-semibold">
+                    {editing === null ? 'Agregar producto' : 'Editar producto'}
+                </h2>
+                <form
+                    onSubmit={saveProduct}
+                    className="grid gap-4 md:grid-cols-3"
                 >
-                    + Agregar
-                </button>
-            </form>
+                    <label className="space-y-1">
+                        <span>Nombre</span>
+                        <input
+                            id="product-name"
+                            className={fieldClass}
+                            value={data.name}
+                            onChange={(e) => setData('name', e.target.value)}
+                            maxLength={255}
+                            required
+                        />
+                    </label>
+                    <label className="space-y-1">
+                        <span>Categoría</span>
+                        <select
+                            className={fieldClass}
+                            value={data.category_id}
+                            onChange={(e) =>
+                                setData('category_id', e.target.value)
+                            }
+                        >
+                            <option value="">Sin categoría</option>
+                            {categories.map((category) => (
+                                <option key={category.id} value={category.id}>
+                                    {category.name}
+                                </option>
+                            ))}
+                        </select>
+                    </label>
+                    <label className="space-y-1">
+                        <span>Precio (MXN)</span>
+                        <input
+                            className={fieldClass}
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            value={data.price}
+                            onChange={(e) => setData('price', e.target.value)}
+                            required
+                        />
+                    </label>
+                    <label className="space-y-1">
+                        <span>Existencias</span>
+                        <input
+                            className={fieldClass}
+                            type="number"
+                            min="0"
+                            step="1"
+                            value={data.stock}
+                            onChange={(e) => setData('stock', e.target.value)}
+                            required
+                        />
+                    </label>
+                    <label className="space-y-1 md:col-span-2">
+                        <span>URL de la foto</span>
+                        <input
+                            className={fieldClass}
+                            type="url"
+                            maxLength={2048}
+                            value={data.image_url}
+                            onChange={(e) =>
+                                setData('image_url', e.target.value)
+                            }
+                        />
+                    </label>
+                    <label className="space-y-1 md:col-span-3">
+                        <span>Descripción</span>
+                        <textarea
+                            className={fieldClass}
+                            rows={3}
+                            value={data.description}
+                            onChange={(e) =>
+                                setData('description', e.target.value)
+                            }
+                        />
+                    </label>
+                    <label className="flex items-center gap-2 md:col-span-3">
+                        <input
+                            type="checkbox"
+                            checked={data.is_active}
+                            onChange={(e) =>
+                                setData('is_active', e.target.checked)
+                            }
+                        />
+                        Visible en la tienda
+                    </label>
+                    {Object.keys(errors).length > 0 && (
+                        <ul
+                            role="alert"
+                            className="list-inside list-disc text-sm text-destructive md:col-span-3"
+                        >
+                            {Object.entries(errors).map(([field, message]) => (
+                                <li key={field}>{message}</li>
+                            ))}
+                        </ul>
+                    )}
+                    <div className="flex flex-wrap items-center gap-3 md:col-span-3">
+                        <button
+                            type="submit"
+                            disabled={processing}
+                            className="rounded-md bg-primary px-4 py-2 font-semibold text-primary-foreground disabled:opacity-50"
+                        >
+                            {editing === null
+                                ? 'Guardar producto'
+                                : 'Guardar cambios'}
+                        </button>
+                        {editing !== null && (
+                            <button
+                                type="button"
+                                className={actionClass}
+                                onClick={resetEditor}
+                                disabled={processing}
+                            >
+                                Cancelar edición
+                            </button>
+                        )}
+                        <p role="status">{feedback}</p>
+                    </div>
+                </form>
+            </section>
 
-            {/* Tabla CRUD de Productos */}
-            <div className="overflow-hidden rounded-lg border">
-                <table className="w-full border-collapse text-left">
-                    <thead className="border-b bg-gray-100">
-                        <tr>
-                            <th className="p-3">Nombre</th>
-                            <th className="p-3">Categoría</th>
-                            <th className="p-3">Precio</th>
-                            <th className="p-3">Stock</th>
-                            <th className="p-3">Acciones</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {products.map((prod) => (
-                            <tr key={prod.id} className="border-b">
-                                <td className="p-3 font-medium">{prod.name}</td>
-                                <td className="p-3 text-gray-500">
-                                    {prod.category?.name || 'General'}
-                                </td>
-                                <td className="p-3 font-bold text-green-600">
-                                    ${prod.price}
-                                </td>
-                                <td className="p-3">{prod.stock}</td>
-                                <td className="p-3">
-                                    <button
-                                        onClick={() =>
-                                            destroy(`/cms/productos/${prod.id}`)
-                                        }
-                                        className="text-sm text-red-600 hover:underline"
+            <section className="space-y-3">
+                <h2 className="text-xl font-semibold">
+                    Productos del catálogo
+                </h2>
+                {!products.length ? (
+                    <p>Todavía no hay productos.</p>
+                ) : (
+                    <div className="overflow-x-auto rounded-lg border bg-card">
+                        <table className="w-full border-collapse text-left">
+                            <thead className="border-b bg-muted">
+                                <tr>
+                                    {[
+                                        'Producto',
+                                        'Categoría',
+                                        'Precio',
+                                        'Stock',
+                                        'Visibilidad',
+                                        'Acciones',
+                                    ].map((label) => (
+                                        <th
+                                            key={label}
+                                            scope="col"
+                                            className="p-3"
+                                        >
+                                            {label}
+                                        </th>
+                                    ))}
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {products.map((product) => (
+                                    <tr
+                                        key={product.id}
+                                        className="border-b last:border-0"
                                     >
-                                        Eliminar
-                                    </button>
-                                </td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
-            </div>
-        </div>
+                                        <th
+                                            scope="row"
+                                            className="p-3 font-medium"
+                                        >
+                                            {product.name}
+                                        </th>
+                                        <td className="p-3">
+                                            {product.category?.name ??
+                                                'Sin categoría'}
+                                        </td>
+                                        <td className="p-3">
+                                            ${product.price}
+                                        </td>
+                                        <td className="p-3">{product.stock}</td>
+                                        <td className="p-3">
+                                            {product.is_active
+                                                ? 'Visible'
+                                                : 'Oculto'}
+                                        </td>
+                                        <td className="p-3">
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    beginEdit(product)
+                                                }
+                                                disabled={processing}
+                                                className={actionClass}
+                                                aria-label={`Editar ${product.name}`}
+                                            >
+                                                Editar
+                                            </button>{' '}
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    removeProduct(product)
+                                                }
+                                                disabled={processing}
+                                                className={actionClass}
+                                                aria-label={`Eliminar ${product.name}`}
+                                            >
+                                                Eliminar
+                                            </button>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
+            </section>
+        </main>
     );
 }

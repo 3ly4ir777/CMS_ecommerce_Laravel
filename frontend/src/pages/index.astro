@@ -30,7 +30,7 @@ const theme = Object.fromEntries(
                 <div class="hero-copy"><h1>{store.headline}</h1><p>{store.description}</p>
                     <a class="button accent" href="#catalogo">Ver catálogo</a>
                 </div>
-                <div class="hero-art" aria-hidden="true"><div class="orbit"></div><span>✦</span><strong>{store.name.slice(0, 1)}</strong></div>
+                <div class="hero-art"><img src={store.hero.image} alt={store.hero.imageAlt} fetchpriority="high" /></div>
             </section>
 
             <section id="catalogo" aria-labelledby="catalog-title">
@@ -90,7 +90,7 @@ const theme = Object.fromEntries(
             <article class="product">
                 <button type="button" class="product-media" data-detail><img alt="" loading="lazy" hidden /><span class="image-placeholder" aria-hidden="true">◇</span></button>
                 <div class="product-copy"><p class="product-category"></p><h3><button type="button" class="text-button" data-detail></button></h3>
-                    <p class="product-description"></p><div class="product-bottom"><strong class="price"></strong><button type="button" data-add>Agregar</button></div>
+                    <p class="product-description"></p><p class="product-stock"></p><div class="product-bottom"><strong class="price"></strong><button type="button" data-add>Agregar</button></div>
                 </div>
             </article>
         </template>

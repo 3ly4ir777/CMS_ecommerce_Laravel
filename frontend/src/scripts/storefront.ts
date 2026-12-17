@@ -140,6 +140,10 @@ function renderProducts() {
         const description = card.querySelector<HTMLElement>('.product-description')!;
         description.textContent = product.description ?? '';
         description.hidden = !store.products.showDescription || !product.description;
+        const stock = card.querySelector<HTMLElement>('.product-stock')!;
+        stock.hidden = !store.products.showStock;
+        stock.textContent = product.stock > 0 ? `${product.stock} disponibles` : 'Agotado';
+        stock.classList.toggle('out-of-stock', product.stock <= 0);
         card.querySelector('.price')!.textContent = money.format(Number(product.price));
         showImage(card.querySelector('img')!, product);
         card.querySelectorAll<HTMLButtonElement>('[data-detail]').forEach((button) => {

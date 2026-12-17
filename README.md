@@ -50,6 +50,16 @@ Edita [`frontend/src/store.config.ts`](frontend/src/store.config.ts) para cambia
 
 El carrito se conserva en el navegador y el cierre de compra registra un pedido pendiente en Laravel. El flujo actual no cobra en línea. Configura la moneda para que coincida con los precios del catálogo de esa instancia.
 
+## 🔐 Acceso del dueño al catálogo
+
+El registro público crea cuentas de cliente. Laravel comprueba el formato del correo y que no esté registrado. El flujo actual no verifica la existencia del buzón. Para un administrador, crea primero la cuenta y ejecuta desde `backend/`:
+
+```bash
+php artisan cms:promote-admin tu-correo@ejemplo.com
+```
+
+Ejecuta el comando con la conexión de la tienda que quieres administrar. Después entra por `/login` en Laravel y abre `/cms`. El formulario permite agregar productos y editar categoría, descripción, precio, stock, foto y visibilidad. Desmarca **Visible en la tienda** para retirar un producto del catálogo público mientras conservas su registro.
+
 ## 🔌 Rutas de la API
 
 Las peticiones usan `Accept: application/json` y, si llevan cuerpo JSON, `Content-Type: application/json`. Las rutas protegidas usan `Authorization: Bearer <token>`. Los listados de catálogo usan `?page=N` y devuelven los registros en `data`.
