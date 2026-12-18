@@ -61,6 +61,8 @@ Si cambias el código, vuelve a compilar las imágenes con `podman compose up -d
 
 ### 🎨 Personalizar una tienda
 
+Elige un tema y copia su configuración completa desde [`PLANTILLAS.md`](PLANTILLAS.md).
+
 Edita [`frontend/src/store.config.ts`](frontend/src/store.config.ts) para cambiar el nombre, textos, moneda, colores y fuentes. En `products.layout` usa `grid` o `list`. También puedes cambiar el recorte de las fotos y mostrar u ocultar la descripción de las fichas. Los estilos viven en [`frontend/src/styles/store.css`](frontend/src/styles/store.css).
 
 El carrito se conserva en el navegador y el cierre de compra registra un pedido pendiente en Laravel. El flujo actual no cobra en línea. Configura la moneda para que coincida con los precios del catálogo de esa instancia.
