@@ -10,6 +10,7 @@ use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
 
@@ -59,7 +60,10 @@ class ProductController extends Controller
             'is_active' => 'boolean',
         ]);
 
-        Product::create($validated);
+        DB::transaction(function () use ($validated) {
+            $product = Product::create($validated);
+            $product->recordStockMovement(0, 'product_created');
+        });
 
         return redirect()->back();
     }
@@ -82,14 +86,23 @@ class ProductController extends Controller
             unset($validated['imagen_url']);
         }
 
-        $product->update($validated);
+        DB::transaction(function () use ($product, $validated) {
+            $locked = Product::whereKey($product->getKey())->lockForUpdate()->firstOrFail();
+            $previous = $locked->stock;
+            $locked->update($validated);
+            $locked->recordStockMovement($previous, 'manual_adjustment');
+        }, 3);
 
         return redirect()->back();
     }
 
     public function destroy(Product $product): RedirectResponse
     {
-        $product->delete();
+        DB::transaction(function () use ($product) {
+            $locked = Product::whereKey($product->getKey())->lockForUpdate()->firstOrFail();
+            $locked->delete();
+            $locked->recordStockMovement($locked->stock, 'product_deleted', balance: 0);
+        }, 3);
 
         return redirect()->back();
     }

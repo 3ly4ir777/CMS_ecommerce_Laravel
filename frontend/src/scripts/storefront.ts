@@ -7,7 +7,7 @@ type Product = {
 };
 type User = { name: string };
 type Order = {
-    id: number; status: string; total: string; shipping_address: string;
+    id: number; status: string; total: string; shipping_address: string; discount?: string; coupon_code?: string | null;
     items: { product: Product | null; quantity: number; unit_price: string }[];
 };
 type Page<T> = { data: T[]; current_page: number; last_page: number };
@@ -310,6 +310,9 @@ async function loadOrders() {
             const entry = element('details', '', 'order');
             entry.append(element('summary', `Pedido #${order.id} · ${statusNames[order.status] ?? order.status} · ${money.format(Number(order.total))}`));
             entry.append(element('p', `Envío a ${order.shipping_address}`));
+            if (order.coupon_code) {
+                entry.append(element('p', `Cupón ${order.coupon_code}: −${money.format(Number(order.discount ?? 0))}`));
+            }
             const lines = element('ul');
             for (const item of order.items) {
                 lines.append(element('li', `${item.quantity} × ${item.product?.name ?? 'Producto'} · ${money.format(Number(item.unit_price))} c/u`));
@@ -373,11 +376,14 @@ bindForm('register', 'account-status', async (values) => {
 bindForm('checkout', 'checkout-status', async (values) => {
     const order = await request<Order>('/orders', {
         shipping_address: values.shipping_address,
+        coupon_code: values.coupon_code || null,
         items: Object.entries(cart).map(([id, quantity]) => ({ product_id: Number(id), quantity })),
     }, true);
     cart = {};
     saveCart();
-    byId('checkout-status').textContent = `Pedido #${order.id} registrado.`;
+    const discount = Number(order.discount ?? 0);
+    byId('checkout-status').textContent = `Pedido #${order.id} registrado. Total: ${money.format(Number(order.total))}.`
+        + (discount > 0 ? ` Descuento: ${money.format(discount)}.` : '');
     void loadCatalog();
 });
 

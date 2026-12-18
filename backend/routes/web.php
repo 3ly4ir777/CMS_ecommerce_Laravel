@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\ClientsController;
+use App\Http\Controllers\OperationsController;
 use App\Http\Controllers\ProductController;
 use Illuminate\Support\Facades\Route;
 
@@ -16,6 +17,11 @@ require __DIR__.'/settings.php';
 // Rutas de EliasCms
 Route::prefix('cms')->name('cms.')->middleware(['auth', 'can:manage-cms'])->group(function () {
     Route::get('/', [ProductController::class, 'index'])->name('index');
+
+    Route::get('/operaciones', [OperationsController::class, 'index'])->name('operations.index');
+    Route::put('/pedidos/{order}', [OperationsController::class, 'updateOrder'])->name('orders.update');
+    Route::post('/cupones', [OperationsController::class, 'storeCoupon'])->name('coupons.store');
+    Route::put('/cupones/{coupon}', [OperationsController::class, 'updateCoupon'])->name('coupons.update');
 
     // Productos
     Route::post('/productos', [ProductController::class, 'store'])->name('products.store');

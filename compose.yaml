@@ -1,0 +1,51 @@
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: dockerfile
+    environment:
+      APP_ENV: local
+      APP_DEBUG: "false"
+      APP_URL: http://localhost:8000
+      DB_CONNECTION: sqlite
+      DB_DATABASE: /var/lib/eliascms/database.sqlite
+      CACHE_STORE: file
+      SESSION_DRIVER: file
+      QUEUE_CONNECTION: sync
+      MAIL_MAILER: log
+    ports:
+      - "127.0.0.1:8000:80"
+    volumes:
+      - local-data:/var/lib/eliascms
+    command:
+      - /bin/bash
+      - -ec
+      - |
+        if [ ! -s /var/lib/eliascms/app-key ]; then
+          (umask 077; php artisan key:generate --show > /var/lib/eliascms/app-key)
+        fi
+        export APP_KEY="$$(cat /var/lib/eliascms/app-key)"
+        touch /var/lib/eliascms/database.sqlite
+        chown www-data:www-data /var/lib/eliascms /var/lib/eliascms/database.sqlite
+        exec /usr/local/bin/deploy.sh
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1/api/categories"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+      start_period: 20s
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        PUBLIC_API_URL: http://localhost:8000/api
+    ports:
+      - "127.0.0.1:4321:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  local-data:

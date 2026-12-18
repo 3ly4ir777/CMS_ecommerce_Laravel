@@ -36,6 +36,21 @@ EliasCms es una base de e-commerce hecha con Laravel. Cuando llegue un cliente q
 - [x] Completar la autenticación con Sanctum y las consultas JSON de productos y categorías.
 - [x] Completar y probar el flujo de pedidos y sus cambios de inventario.
 
+## 🐳 Levantar ambos proyectos con Podman
+
+Con Podman y un proveedor de Compose instalado, corre desde la raíz del monorepo:
+
+```bash
+podman compose up -d
+```
+
+- **Tienda Astro** en `http://localhost:4321`.
+- **Laravel** en `http://localhost:8000`. La API usa `/api` y el panel está en `/cms`.
+
+Laravel aplica las migraciones al arrancar. La base SQLite local y la clave de aplicación se conservan en el volumen `local-data`. El catálogo empieza vacío. Para habilitar una cuenta local que ya registraste, corre `podman compose exec backend php artisan cms:promote-admin tu-correo@ejemplo.com`.
+
+Si cambias el código, vuelve a compilar las imágenes con `podman compose up -d --build`. Para detener los servicios conservando la base, usa `podman compose down`.
+
 ## 🐣 Levantar la tienda
 
 1. En `backend/`, con las dependencias y el entorno local configurados, corre `php artisan migrate` y `php artisan serve --host=127.0.0.1`.
@@ -60,6 +75,14 @@ php artisan cms:promote-admin tu-correo@ejemplo.com
 
 Ejecuta el comando con la conexión de la tienda que quieres administrar. Después entra por `/login` en Laravel y abre `/cms`. El formulario permite agregar productos y editar categoría, descripción, precio, stock, foto y visibilidad. Desmarca **Visible en la tienda** para retirar un producto del catálogo público mientras conservas su registro.
 
+### 📋 Pedidos, promociones e inventario
+
+En `/cms`, abre **Pedidos, promociones e inventario**. Busca pedidos por número, cliente o correo. Desde el detalle puedes ver los ítems y avanzar por los estados permitidos. Cancelar devuelve el stock de los ítems restantes.
+
+Crea cupones porcentuales en **Promociones**. Puedes definir fechas de inicio y fin en la zona horaria que indica el panel. El comprador introduce el código al confirmar el pedido. Laravel valida la vigencia y calcula el descuento sobre el subtotal.
+
+**Inventario** muestra productos activos con cinco unidades o menos y los últimos 50 movimientos. El historial empieza al instalar la migración y registra altas, ajustes, compras, artículos retirados y cancelaciones.
+
 ## 🔌 Rutas de la API
 
 Las peticiones usan `Accept: application/json` y, si llevan cuerpo JSON, `Content-Type: application/json`. Las rutas protegidas usan `Authorization: Bearer <token>`. Los listados de catálogo usan `?page=N` y devuelven los registros en `data`.
@@ -81,7 +104,7 @@ Las peticiones usan `Accept: application/json` y, si llevan cuerpo JSON, `Conten
 | PUT | `/api/products/{product}` | Admin | Actualiza producto, precio, stock y otros campos de la ficha. |
 | DELETE | `/api/products/{product}` | Admin | Elimina el producto. |
 | GET | `/api/orders` | Cuenta | Lista los pedidos propios con sus ítems y productos. |
-| POST | `/api/orders` | Cuenta | Crea un pedido con `shipping_address` e `items` con `product_id` y `quantity`. |
+| POST | `/api/orders` | Cuenta | Crea un pedido con `shipping_address` e `items` con `product_id` y `quantity`. Acepta `coupon_code` opcional. |
 | GET | `/api/orders/{order}` | Dueño | Devuelve el pedido y sus ítems. |
 | PUT | `/api/orders/{order}` | Admin | Cambia el `status` según las transiciones permitidas. |
 | GET | `/api/orders/{order}/items` | Dueño | Lista los ítems del pedido. |

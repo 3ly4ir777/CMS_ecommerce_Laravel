@@ -1,4 +1,4 @@
-import { Head, router, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 import { useState } from 'react';
 
@@ -120,6 +120,9 @@ export default function Dashboard({
         <main className="mx-auto max-w-6xl space-y-8 p-6 text-foreground">
             <Head title="EliasCms - Panel" />
             <h1 className="text-3xl font-bold">EliasCms · Panel de tienda</h1>
+            <Link href="/cms/operaciones" className={actionClass}>
+                Pedidos, promociones e inventario
+            </Link>
 
             <dl className="grid grid-cols-2 gap-3 md:grid-cols-5">
                 {metrics.map(([label, value]) => (

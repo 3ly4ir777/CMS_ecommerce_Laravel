@@ -58,6 +58,7 @@ const theme = Object.fromEntries(
             <div id="cart-items"></div><p class="cart-total" id="cart-total"></p>
             <form id="checkout" class="form" hidden>
                 <label>Dirección de envío<textarea name="shipping_address" required maxlength="500" autocomplete="street-address"></textarea></label>
+                <label>Cupón (opcional)<input name="coupon_code" maxlength="40" /></label>
                 <button type="submit">Confirmar pedido</button>
             </form>
             <button type="button" id="checkout-login" hidden>Inicia sesión para continuar</button>

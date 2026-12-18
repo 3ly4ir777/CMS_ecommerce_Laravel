@@ -41,12 +41,12 @@ class OrderItemController extends Controller
             abort_unless($order->status === OrderStatus::Pending, 422, 'Solo se pueden modificar órdenes pendientes');
 
             $item = $order->items()->whereKey($orderItem->getKey())->lockForUpdate()->firstOrFail();
-            $item->product()->increment('stock', $item->quantity);
+            $product = $item->product()->lockForUpdate()->firstOrFail();
+            $previous = $product->stock;
+            $product->increment('stock', $item->quantity);
+            $product->recordStockMovement($previous, 'order_item_removed', $order->id);
             $item->delete();
-
-            // Recalcular el total de la orden
-            $newTotal = $order->items()->sum(DB::raw('quantity * unit_price'));
-            $order->update(['total' => $newTotal]);
+            $order->recalculateTotal();
 
             return response()->json([
                 'message' => 'Artículo eliminado de la orden',
